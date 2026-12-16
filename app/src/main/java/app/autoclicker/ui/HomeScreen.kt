@@ -228,8 +228,7 @@ private fun ServiceCard(serviceOn: Boolean, onEnable: () -> Unit, onAppInfo: () 
 private fun ActiveSessionCard(status: AutoClickerService.Status, onStop: () -> Unit) {
     val text = when (status) {
         is AutoClickerService.Status.Playing -> "Playing “${status.macroName}” · step ${status.stepIndex + 1}/${status.stepCount}"
-        is AutoClickerService.Status.Recording ->
-            "${if (status.paused) "Recording paused" else "Recording"} · ${status.stepCount} steps so far"
+        is AutoClickerService.Status.Recording -> "Recording · ${status.stepCount} steps so far"
         is AutoClickerService.Status.Picking -> "Picking a spot"
         AutoClickerService.Status.Idle -> return
     }

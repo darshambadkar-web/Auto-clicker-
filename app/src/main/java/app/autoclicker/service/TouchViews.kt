@@ -6,11 +6,12 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
-import android.util.TypedValue
-import android.view.KeyCharacterMap
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import app.autoclicker.model.Gestures
 import app.autoclicker.model.Step
 import app.autoclicker.model.Stroke
@@ -32,74 +33,12 @@ internal data class CapturedGesture(
 }
 
 /**
- * Builds one finger's path from its touch points (screen pixels, uptime timestamps).
- * Points closer together than [minStepPx] are dropped, but a pause before the finger moves
- * on is kept, because when it started moving again matters.
- */
-internal class StrokeBuilder(private val minStepPx: Float) {
-    val points = mutableListOf<TouchPoint>()
-    private var skipped: TouchPoint? = null
-
-    /** Returns true if the point became part of the path. */
-    fun add(p: TouchPoint): Boolean {
-        if (points.isEmpty()) {
-            points += p
-            return true
-        }
-        val last = points.last()
-        if (hypot((p.x - last.x).toFloat(), (p.y - last.y).toFloat()) < minStepPx) {
-            skipped = p
-            return false
-        }
-        skipped?.let { if (it.t - last.t > REST_MS) points += it }
-        skipped = null
-        points += p
-        return true
-    }
-
-    /** Where and when the finger lifted. */
-    fun finish(p: TouchPoint) {
-        val last = points.last()
-        skipped?.let { if (it.t - last.t > REST_MS && it.t < p.t) points += it }
-        skipped = null
-        if (points.size > 1 && points.last().t == p.t) points[points.lastIndex] = p else points += p
-    }
-
-    private companion object {
-        /** A pause longer than this before moving on is kept as a hold. */
-        const val REST_MS = 30L
-    }
-}
-
-/** Draws a short message in a dark rounded box near the top of an overlay. */
-internal class Pill(context: Context) {
-    private val density = context.resources.displayMetrics.density
-    private val box = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = 0xE6303030.toInt()
-    }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, context.resources.displayMetrics)
-        textAlign = Paint.Align.CENTER
-    }
-
-    fun draw(canvas: Canvas, message: String, width: Float) {
-        val tw = text.measureText(message)
-        val padH = 14 * density
-        val top = 40 * density
-        val rect = RectF(width / 2 - tw / 2 - padH, top, width / 2 + tw / 2 + padH, top + 32 * density)
-        canvas.drawRoundRect(rect, 16 * density, 16 * density, box)
-        canvas.drawText(message, width / 2, rect.centerY() - (text.descent() + text.ascent()) / 2, text)
-    }
-}
-
-/**
  * Full-screen transparent layer that records touches exactly: every finger (up to the
  * system's limit), every movement with its time, and how long each finger stayed down.
  *
- * Each touch is handed over as soon as the last finger lifts. RECORD draws a red frame; the
- * PICK modes dim the screen, and PICK_TAP shows a crosshair.
+ * In RECORD mode a quick tap waits a moment for another tap, so double and triple taps are
+ * caught as one gesture with their real timing. RECORD draws a red frame; the PICK modes dim
+ * the screen, and PICK_TAP shows a crosshair.
  */
 @SuppressLint("ViewConstructor")
 internal class TouchCaptureView(
@@ -113,22 +52,39 @@ internal class TouchCaptureView(
     private val density = resources.displayMetrics.density
     val slopPx = 20 * density
     private val minStepPx = 1.5f * density
+    private val tapWindowMs = if (mode == Mode.RECORD) ViewConfiguration.getDoubleTapTimeout().toLong() else 0L
     private val maxStrokes = android.accessibilityservice.GestureDescription.getMaxStrokeCount()
 
-    /** One finger being recorded, with its trail drawn on screen. */
+    /** One finger being recorded. Points are in screen pixels with uptime timestamps. */
     private inner class Track {
-        val path = StrokeBuilder(minStepPx)
-        val points get() = path.points
+        val points = mutableListOf<TouchPoint>()
         val trail = Path()
+        private var skipped: TouchPoint? = null
 
         fun add(p: TouchPoint, viewX: Float, viewY: Float) {
-            val first = path.points.isEmpty()
-            if (!path.add(p)) return
-            if (first) trail.moveTo(viewX, viewY) else trail.lineTo(viewX, viewY)
+            if (points.isEmpty()) {
+                points += p
+                trail.moveTo(viewX, viewY)
+                return
+            }
+            val last = points.last()
+            if (hypot((p.x - last.x).toFloat(), (p.y - last.y).toFloat()) < minStepPx) {
+                // Not worth a point of its own, but remember it: if the finger rested here,
+                // the time it started moving again matters.
+                skipped = p
+                return
+            }
+            skipped?.let { if (it.t - last.t > REST_MS) points += it }
+            skipped = null
+            points += p
+            trail.lineTo(viewX, viewY)
         }
 
         fun finish(p: TouchPoint, viewX: Float, viewY: Float) {
-            path.finish(p)
+            val last = points.last()
+            skipped?.let { if (it.t - last.t > REST_MS && it.t < p.t) points += it }
+            skipped = null
+            if (points.size > 1 && points.last().t == p.t) points[points.lastIndex] = p else points += p
             trail.lineTo(viewX, viewY)
         }
     }
@@ -142,25 +98,11 @@ internal class TouchCaptureView(
     private var flashX = 0f
     private var flashY = 0f
     private var flashStart = 0L
-    private val pill = Pill(context)
+    private val handler = Handler(Looper.getMainLooper())
+    private val emitRunnable = Runnable { emit() }
 
     /** True while the recorder is playing the caught touch on the app underneath. */
     var replaying = false
-        set(value) {
-            field = value
-            invalidate()
-        }
-
-    /**
-     * Called when one of Auto Clicker's own replayed touches lands on this layer instead of
-     * the app (the layer hadn't stopped catching touches yet), so it can be played again.
-     */
-    var onOwnTouchCaught: (() -> Unit)? = null
-
-    private var ignoringOwnTouch = false
-
-    /** True while recording is paused: the layer lets touches through and shows that. */
-    var paused = false
         set(value) {
             field = value
             invalidate()
@@ -197,6 +139,15 @@ internal class TouchCaptureView(
         style = Paint.Style.FILL
         color = accent
     }
+    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xE6303030.toInt()
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
+        textAlign = Paint.Align.CENTER
+    }
 
     init {
         // Shadows on lines need a software layer before Android 9.
@@ -229,16 +180,9 @@ internal class TouchCaptureView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) ignoringOwnTouch = isReplayed(e)
-        if (ignoringOwnTouch) {
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) onOwnTouchCaught?.invoke()
-            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                ignoringOwnTouch = false
-            }
-            return true
-        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                handler.removeCallbacks(emitRunnable)
                 getLocationOnScreen(loc)
                 if (done.isEmpty()) groupStart = e.eventTime
                 open.clear()
@@ -277,12 +221,10 @@ internal class TouchCaptureView(
         return true
     }
 
-    /** Touches played by an accessibility service have no real finger or device behind them. */
-    private fun isReplayed(e: MotionEvent): Boolean =
-        e.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD || e.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
-
     private fun allFingersUp() {
-        if (done.isNotEmpty()) emit()
+        if (done.isEmpty()) return
+        val wait = tapWindowMs > 0 && done.size < maxStrokes && done.all { isQuickTap(it) }
+        if (wait) handler.postDelayed(emitRunnable, tapWindowMs) else emit()
     }
 
     private fun isQuickTap(t: Track): Boolean {
@@ -291,6 +233,7 @@ internal class TouchCaptureView(
     }
 
     private fun emit() {
+        handler.removeCallbacks(emitRunnable)
         if (done.isEmpty()) return
         val strokes = done.map { t -> Stroke(t.points.map { it.copy(t = it.t - groupStart) }) }
         val gesture = CapturedGesture(strokes, groupStart, groupStart + strokes.maxOf { it.endMs })
@@ -300,20 +243,26 @@ internal class TouchCaptureView(
         onGesture(gesture)
     }
 
+    /** Hands over a gesture that is still waiting for a possible second tap. */
+    fun flushPending() {
+        if (open.isEmpty() && done.isNotEmpty()) emit()
+    }
+
+    override fun onDetachedFromWindow() {
+        handler.removeCallbacks(emitRunnable)
+        super.onDetachedFromWindow()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
         if (mode == Mode.RECORD) {
             val inset = framePaint.strokeWidth / 2
-            val grey = replaying || paused
-            framePaint.color = if (grey) 0xFF9E9E9E.toInt() else accent
-            framePaint.alpha = if (grey) 140 else 200
+            framePaint.color = if (replaying) 0xFF9E9E9E.toInt() else accent
+            framePaint.alpha = if (replaying) 140 else 200
             canvas.drawRect(inset, inset, w - inset, h - inset, framePaint)
-            when {
-                paused -> pill.draw(canvas, "Paused · touches aren't recorded", w)
-                replaying -> pill.draw(canvas, "Playing your touch… wait", w)
-            }
+            if (replaying) drawLabel(canvas, "Playing your touch… wait", w)
         } else {
             canvas.drawColor(0x40000000)
         }
@@ -343,8 +292,20 @@ internal class TouchCaptureView(
         canvas.drawCircle(p.x - loc[0].toFloat(), p.y - loc[1].toFloat(), 8 * density, dotPaint)
     }
 
+    private fun drawLabel(canvas: Canvas, text: String, w: Float) {
+        val tw = textPaint.measureText(text)
+        val padH = 14 * density
+        val top = 40 * density
+        val rect = RectF(w / 2 - tw / 2 - padH, top, w / 2 + tw / 2 + padH, top + 32 * density)
+        canvas.drawRoundRect(rect, 16 * density, 16 * density, pillPaint)
+        canvas.drawText(text, w / 2, rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+    }
+
     private companion object {
         const val FLASH_MS = 350L
+
+        /** A pause longer than this before moving on is kept as a hold. */
+        const val REST_MS = 30L
     }
 }
 

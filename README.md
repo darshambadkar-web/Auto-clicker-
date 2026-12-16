@@ -17,11 +17,6 @@ pinches and app launches exactly with an Accessibility Service, shows them as a 
 
   Tapping an app icon on the Home screen is saved as an **Open app** step, so it still works
   if the icon moves. The floating panel can record **Back** and **Home** too.
-- **Fast recording:** each touch reaches the app as soon as you lift your finger. There is no
-  wait for a possible second tap; quick taps in a row are joined into a double or triple tap
-  afterwards.
-- **Recording bar:** Back, Home, **Pause/Resume** (touches while paused aren't recorded, and
-  the paused time isn't added to any delay), **Stop** (saves the macro) and **Discard**.
 - **Flowchart:** Start → numbered steps (Open Chrome, Click here, Swipe…) → End. Arrows show
   each step's delay, a small phone picture shows where each tap lands, and a dashed arrow
   shows the repeat.
@@ -47,12 +42,11 @@ pinches and app launches exactly with an Accessibility Service, shows them as a 
 
 ## Tips
 
-- While recording, each touch is passed on to the app right after you lift your finger.
-  The red frame turns grey with "Playing your touch… wait" while that happens (a tap takes a
-  split second; a swipe takes as long as you swiped). A touch made while the frame is grey
-  isn't recorded.
-- Quick taps in a row on the same spot are saved as one double or triple tap, with the real
-  gaps between them.
+- While recording, each touch is passed on to the app underneath right after you lift your
+  finger. The red frame turns grey with "Playing your touch… wait" while that happens. Wait
+  for it to turn red again before the next touch, or that touch will not be recorded.
+- After a single quick tap, the recorder waits a moment (the double-tap time) in case a
+  second tap follows.
 - With gesture navigation, use the panel's **Back** button while recording so the step is
   saved. A Home swipe is detected and saved by itself.
 - Spots are screen pixels. Play macros in the same orientation they were recorded in.

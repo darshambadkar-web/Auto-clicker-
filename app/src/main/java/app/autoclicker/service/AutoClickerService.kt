@@ -35,7 +35,7 @@ class AutoClickerService : AccessibilityService() {
 
     sealed interface Status {
         data object Idle : Status
-        data class Recording(val stepCount: Int, val paused: Boolean = false) : Status
+        data class Recording(val stepCount: Int) : Status
         data class Playing(
             val macroId: String,
             val macroName: String,

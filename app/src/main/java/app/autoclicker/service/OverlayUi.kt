@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Home
@@ -36,12 +37,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -122,32 +121,16 @@ internal fun RecordingPanel(
     dragModifier: Modifier,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onPauseToggle: () -> Unit,
-    onStop: () -> Unit,
+    onSave: () -> Unit,
     onDiscard: () -> Unit,
 ) {
     val status by AutoClickerService.status.collectAsState()
-    val s = status as? AutoClickerService.Status.Recording
-    val count = s?.stepCount ?: 0
-    val paused = s?.paused == true
+    val count = (status as? AutoClickerService.Status.Recording)?.stepCount ?: 0
     PanelSurface {
         DragGrip(dragModifier) {
-            if (paused) {
-                Spacer(
-                    Modifier
-                        .padding(start = 4.dp, end = 8.dp)
-                        .size(12.dp)
-                        .background(MaterialTheme.colorScheme.outline, CircleShape)
-                )
-            } else {
-                PulsingDot(RecordRed)
-            }
+            PulsingDot(RecordRed)
             Column {
-                Text(
-                    if (paused) "Paused" else "Recording",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Text("Recording", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (count == 1) "1 step" else "$count steps",
                     style = MaterialTheme.typography.labelSmall,
@@ -155,37 +138,17 @@ internal fun RecordingPanel(
                 )
             }
         }
-        // Compact buttons so the bar fits on narrow phones.
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-            val small = Modifier.size(40.dp)
-            IconButton(onClick = onBack, modifier = small) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Press Back and record it")
-            }
-            IconButton(onClick = onHome, modifier = small) {
-                Icon(Icons.Rounded.Home, contentDescription = "Go Home and record it")
-            }
-            Spacer(Modifier.width(2.dp))
-            FilledTonalIconButton(onClick = onPauseToggle, modifier = small) {
-                if (paused) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Resume recording")
-                } else {
-                    Icon(Icons.Rounded.Pause, contentDescription = "Pause recording")
-                }
-            }
-            Spacer(Modifier.width(4.dp))
-            FilledIconButton(
-                onClick = onStop,
-                modifier = small,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) {
-                Icon(Icons.Rounded.Stop, contentDescription = "Stop and save")
-            }
-            IconButton(onClick = onDiscard, modifier = small) {
-                Icon(Icons.Rounded.Close, contentDescription = "Discard recording")
-            }
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Press Back and record it")
+        }
+        IconButton(onClick = onHome) {
+            Icon(Icons.Rounded.Home, contentDescription = "Go Home and record it")
+        }
+        FilledIconButton(onClick = onSave) {
+            Icon(Icons.Rounded.Check, contentDescription = "Stop and save")
+        }
+        IconButton(onClick = onDiscard) {
+            Icon(Icons.Rounded.Close, contentDescription = "Discard recording")
         }
     }
 }
