@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+
+# Builds and signing key (kept out of the repository)
+*.apk
+*.aab
+*.zip
+*.jks
+*.keystore
+flowchart*.png

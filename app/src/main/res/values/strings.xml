@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Auto Clicker</string>
+    <string name="accessibility_summary">Records and replays taps, swipes and app launches</string>
+    <string name="accessibility_description">Auto Clicker uses this service to record your taps and swipes, replay them at the same spots, press Back and Home, and open apps for your saved macros. It only acts while you are recording, picking a spot or playing a macro. Nothing leaves your phone.</string>
+</resources>
