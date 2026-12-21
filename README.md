@@ -131,9 +131,14 @@ Every release must be signed with the same key, or it won't install over the pre
 1. In `app/build.gradle.kts`, raise `versionCode` by 1 and set `versionName`, for example
    `1.0.1`.
 2. Add what changed to `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
-3. Run `./gradlew releaseApk`.
-4. Make a GitHub Release with the tag `v<versionName>` (for example `v1.0.1`) and attach
-   `build/dist/AutoClicker-v<versionName>.apk`.
+3. Push a tag named `v` plus the version, for example `v1.0.1`. GitHub Actions
+   ([release.yml](.github/workflows/release.yml)) builds the signed APK and publishes it to a
+   GitHub Release as `AutoClicker-v1.0.1.apk`, with the changelog as the release notes.
+
+The workflow needs four repository secrets (Settings → Secrets and variables → Actions):
+`KEYSTORE_BASE64` (the key file in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and
+`KEY_PASSWORD`. It stops if the tag doesn't match `versionName`, or if the APK isn't signed
+with the Auto Clicker key.
 
 ## Licence
 
