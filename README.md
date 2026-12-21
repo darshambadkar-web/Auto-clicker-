@@ -1,66 +1,140 @@
+<img src="fastlane/metadata/android/en-US/images/icon.png" alt="Auto Clicker icon" width="96" align="right">
+
 # Auto Clicker
 
-An Android app (Kotlin, Jetpack Compose, Material 3) that records your taps, holds, swipes, drags,
-pinches and app launches exactly with an Accessibility Service, shows them as a flowchart and plays them back.
+Record your taps and swipes, see them as a flowchart and replay them. Auto Clicker is a free,
+open-source Android app with no ads, no trackers and no internet access.
+
+**[Download the latest APK](https://github.com/darshambadkar/Auto-clicker-/releases/latest)**
+· Android 8.0 or later
+
+## Screenshots
+
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Saved macros on the home screen" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Macro settings: repeat, delay for every step, start from Home" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Flowchart of recorded steps with their waits" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="New macro: record, build step by step or quick repeat clicker" width="200">
+</p>
+
+On Android 12 and later, the app's colours follow your wallpaper.
 
 ## Features
 
-- **Record exactly:** press Record and use your phone. Every touch is saved the way you did it:
-  - **Click** and **Long press** keep their exact spot and touch/hold time.
-  - **Swipe** keeps the finger's real path (curves too) and speed, including a slow start or a
-    fast flick at the end.
-  - **Hold and drag** (like moving an icon) keeps the hold before the finger moves.
-  - **Double tap** (and triple tap) keeps the real gap between taps. Quick taps on different
-    spots become separate clicks with their real timing.
-  - **Multi-finger gestures** such as pinch to zoom keep every finger's path.
-  - The time between steps is saved to the millisecond.
-
-  Tapping an app icon on the Home screen is saved as an **Open app** step, so it still works
-  if the icon moves. The floating panel can record **Back** and **Home** too.
-- **Flowchart:** Start → numbered steps (Open Chrome, Click here, Swipe…) → End. Arrows show
-  each step's delay, a small phone picture shows where each tap lands, and a dashed arrow
-  shows the repeat.
-- **Delay for every step at once:** **Set for all** in the editor puts one delay on every
-  step. Tap any delay chip in the flowchart to change just that step.
-- **Repeat:** once, a set number of runs, or forever, with a floating Pause/Stop panel.
-- **Edit steps:** add Click, Double tap, Long press, Swipe, Hold and drag, Multi-finger
-  gesture, Open app, Home, Back or Wait steps. Pick a spot or do the gesture on any screen
-  (it is saved exactly), type exact X/Y and times, reorder, copy or delete steps. Changing the
-  start, end or time of a recorded gesture moves, turns or stretches its real path.
-- **Saved on the phone:** every macro, with its steps, delays, repeat count and start
-  option, is saved straight away and kept after restarts.
-- **Home screen shortcut:** **⋮ → Add to Home screen** plays a macro with one tap.
+- **Records exactly what you do.** Taps, long presses, double taps, swipes (with their real
+  curve and speed), hold and drag, and pinches with two or more fingers. The time between
+  steps is saved to the millisecond.
+- **Open app steps.** Tapping an app icon on the Home screen is saved as "Open app", so it
+  still works if the icon moves.
+- **Flowchart.** Every macro is shown as Start → numbered steps → End. A small phone picture
+  shows where each tap lands, and the wait between steps is on each arrow.
+- **Delay for every step at once.** "Set for all" puts one wait after every step. Tap any wait
+  in the flowchart to change just that one.
+- **Repeat** once, a set number of times or forever, with a floating Pause/Stop bar.
+- **Edit steps.** Add Click, Double tap, Long press, Swipe, Hold and drag, Multi-finger,
+  Open app, Home, Back or Wait steps. Pick the spot on any screen, type exact X/Y, reorder,
+  copy or delete.
 - **Quick repeat clicker:** one spot clicked every 100 ms until you stop it.
+- **Home screen shortcuts** play a macro with one tap.
+- **Saved automatically.** Macros, delays and repeat settings are kept on your phone.
 
-## Install
+## Permission: Accessibility service
 
-1. Copy `AutoClicker.apk` to the phone and open it. Allow installs from that app if asked.
-2. Open Auto Clicker and tap **Open settings**. Go to **Accessibility → Auto Clicker** and
-   turn it on. It may be under "Downloaded apps" or "Installed apps".
-3. If the switch is greyed out (Android 13 and later), open **App info → ⋮ → Allow
+Auto Clicker needs one permission: its **Accessibility service**. Android only lets apps tap,
+swipe and press buttons for you through this service.
+
+| What the service is used for | Why |
+| --- | --- |
+| Perform gestures | To play back your taps, swipes, holds and pinches. |
+| Show its own layers on top of other apps | For the clear recording layer that catches your touches, the red recording frame, and the floating Record and Play bars. No separate "Display over other apps" permission is needed. |
+| Know which app is in front (its package name only) | To save tapping an app icon as an "Open app" step, and to notice when you go to the Home screen while recording. |
+| Press Back and Home | For Back and Home steps. |
+
+What it does **not** do:
+
+- It can't read the text or content of your screen. Reading window content is turned off in
+  the service settings.
+- It has no internet permission, so nothing leaves your phone. Macros are stored in the app's
+  private storage.
+- It only acts while you are recording, picking a spot or playing a macro.
+
+The app can also see the list of apps that have a launcher icon, so you can choose one for an
+"Open app" step.
+
+## Install and turn on
+
+1. Download `AutoClicker-v1.0.0.apk` from
+   [Releases](https://github.com/darshambadkar/Auto-clicker-/releases/latest) and open it.
+   Allow installs from that app if asked.
+2. Open Auto Clicker and tap **Open settings**. Go to **Accessibility → Auto Clicker** and turn
+   it on. It may be under "Downloaded apps" or "Installed apps".
+3. On Android 13 and later, if the switch is greyed out: open **App info → ⋮ → Allow
    restricted settings**, then try step 2 again.
 
-## Tips
+## How to use
 
-- While recording, each touch is passed on to the app underneath right after you lift your
-  finger. The red frame turns grey with "Playing your touch… wait" while that happens. Wait
-  for it to turn red again before the next touch, or that touch will not be recorded.
-- After a single quick tap, the recorder waits a moment (the double-tap time) in case a
-  second tap follows.
-- With gesture navigation, use the panel's **Back** button while recording so the step is
-  saved. A Home swipe is detected and saved by itself.
+**Record a macro**
+
+1. Tap **Record**. Auto Clicker goes to your Home screen and shows a red frame.
+2. Use your phone normally: open apps, tap, swipe, hold, drag or pinch.
+3. After each touch, the frame turns grey with "Playing your touch… wait" while the touch
+   is passed on to the app. Wait for it to turn red again before the next touch. A touch
+   made while it is grey is not recorded.
+4. Use the bar's **Back** and **Home** buttons to record those actions. You can drag the bar
+   out of the way.
+5. Tap **✓** to stop and save, or **✕** to throw the recording away.
+
+After a single quick tap, the recorder waits a moment in case a second tap follows, so double
+taps are saved as one step.
+
+**Change a macro**
+
+Tap a macro to open it. Choose how often it repeats, tap **Set for all** to give every step the
+same wait, or tap any step or wait in the flowchart to change it. Use **Add step** at the
+bottom of the flowchart to add steps by hand.
+
+**Play a macro**
+
+Tap **Play**. A floating bar shows the progress, with **Pause** and **Stop**. To start a macro
+from your Home screen, open its **⋮** menu and choose **Add to Home screen**.
+
+**Tips**
+
+- With gesture navigation, use the bar's **Back** button while recording so the step is saved.
+  A Home swipe is detected by itself.
 - Spots are screen pixels. Play macros in the same orientation they were recorded in.
 - Turn on **Fresh start** for an Open app step so that app always starts from its main screen.
 
-## Build
+## Build from source
 
-Requires JDK 17+ and the Android SDK (platform 36).
+Requirements: JDK 17 and the Android SDK (API 36).
 
 ```
-./gradlew assembleRelease
-# APK: app/build/outputs/apk/release/app-release.apk
+./gradlew assembleRelease   # unsigned APK in app/build/outputs/apk/release/
 ```
 
-The signing key `app/autoclicker.jks` (password `autoclicker`) is kept with the project so
-that new builds install over the old one and keep your saved macros. Without this file you
-would have to uninstall first, which deletes the macros.
+### Signed releases
+
+The signing key is never stored in this repository. To make a signed build:
+
+1. Copy `keystore.properties.example` to `keystore.properties` (git ignores it) and fill in
+   the key file path and passwords. Instead of the file, you can set the
+   `AUTOCLICKER_KEYSTORE`, `AUTOCLICKER_KEYSTORE_PASSWORD`, `AUTOCLICKER_KEY_ALIAS` and
+   `AUTOCLICKER_KEY_PASSWORD` environment variables.
+2. Run `./gradlew releaseApk`. The signed APK is saved as
+   `build/dist/AutoClicker-v<version>.apk`.
+
+Every release must be signed with the same key, or it won't install over the previous one.
+
+### Making a release
+
+1. In `app/build.gradle.kts`, raise `versionCode` by 1 and set `versionName`, for example
+   `1.0.1`.
+2. Add what changed to `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+3. Run `./gradlew releaseApk`.
+4. Make a GitHub Release with the tag `v<versionName>` (for example `v1.0.1`) and attach
+   `build/dist/AutoClicker-v<versionName>.apk`.
+
+## Licence
+
+[MIT](LICENSE)

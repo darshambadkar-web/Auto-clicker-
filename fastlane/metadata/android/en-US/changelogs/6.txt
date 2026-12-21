@@ -1,0 +1,4 @@
+First store release.
+- Records taps, holds, swipes, drags and pinches exactly
+- Flowchart of steps, delay for every step at once
+- Repeat, Pause/Stop bar and Home screen shortcuts

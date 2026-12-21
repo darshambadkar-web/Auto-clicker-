@@ -1,0 +1,15 @@
+Auto Clicker records what you do on your phone and plays it back. Taps, long presses, swipes, drags, pinches and the apps you open are saved exactly as you did them, with the real timing.
+
+Every macro is shown as a flowchart of numbered steps, such as Open Chrome, Click here and Swipe, with the wait between them. Tap any step or wait to change it, or set one delay for every step at once.
+
+Features:
+- Record taps, holds, swipes, drags and multi-finger gestures exactly
+- Open app steps that still work when icons move
+- Flowchart of every step, with a small picture of where each tap lands
+- One delay for all steps, or a different one per step
+- Repeat once, a set number of times or forever, with a floating Pause/Stop bar
+- Build macros step by step, or use the quick repeat clicker
+- Home screen shortcuts that play a macro with one tap
+- Macros are saved on your phone straight away
+
+Auto Clicker needs its Accessibility service turned on so it can tap and swipe for you. It does not read what is on your screen, has no internet permission, and nothing leaves your phone.
