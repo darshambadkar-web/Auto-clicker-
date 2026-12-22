@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Plays a macro: every step in order, waiting each step's delay, for the set number of runs. */
 internal class Player(
@@ -61,14 +62,14 @@ internal class Player(
         while (macro.repeatCount == 0 || run < macro.repeatCount) {
             run++
             if (macro.startFromHome) {
-                svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-                delay(900)
+                svc.goHome()
             } else if (run == 1) {
-                delay(500) // let Auto Clicker move out of the way
+                svc.awaitOwnScreensGone()
             }
             for ((i, step) in macro.steps.withIndex()) {
                 stepIndex = i
                 publish()
+                waitWhileBarTouched()
                 if (paused.value) paused.first { !it }
                 execute(step)
                 delay(step.delayAfterMs.coerceAtLeast(MIN_GAP_MS))
@@ -102,6 +103,19 @@ internal class Player(
             StepType.HOME -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             StepType.BACK -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             StepType.WAIT -> delay(step.durationMs)
+        }
+    }
+
+    /**
+     * Android cancels a real touch when a service sends a gesture, so a gesture sent while a
+     * finger is on the control bar would swallow that Pause, Stop or drag. Fast macros made the
+     * bar almost impossible to use. Wait until the finger lifts.
+     */
+    private suspend fun waitWhileBarTouched() {
+        val p = panel ?: return
+        if (!p.isTouched) return
+        withTimeoutOrNull(MAX_HOLD_MS) {
+            while (p.isTouched) delay(16)
         }
     }
 
@@ -147,5 +161,6 @@ internal class Player(
 
     private companion object {
         const val MIN_GAP_MS = 10L
+        const val MAX_HOLD_MS = 15_000L
     }
 }

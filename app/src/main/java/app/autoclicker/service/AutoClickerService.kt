@@ -6,11 +6,12 @@ import android.content.Intent
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
+import app.autoclicker.App
 import app.autoclicker.model.Gestures
 import app.autoclicker.model.Macro
 import app.autoclicker.model.Step
@@ -20,10 +21,12 @@ import app.autoclicker.ui.MainActivity
 import app.autoclicker.util.screenSize
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
@@ -55,6 +58,10 @@ class AutoClickerService : AccessibilityService() {
 
     companion object {
         private const val TAG = "AutoClicker"
+        private const val HOME_MIN_WAIT_MS = 250L
+        private const val HOME_MAX_WAIT_MS = 6_000L
+        private const val HOME_SETTLE_MS = 450L
+        private const val POLL_MS = 50L
         private val _instance = MutableStateFlow<AutoClickerService?>(null)
 
         /** The running service, or null while it is turned off in Accessibility settings. */
@@ -73,6 +80,9 @@ class AutoClickerService : AccessibilityService() {
     internal var foregroundPackage: String? = null
         private set
 
+    /** When a Home screen app last came to the front, in [SystemClock.uptimeMillis]. */
+    private var launcherShownAt = 0L
+
     private var launcherPackages: Set<String> = emptySet()
     private var ignoredPackages: Set<String> = emptySet()
     private var session: Session? = null
@@ -87,6 +97,7 @@ class AutoClickerService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
+        if (pkg in launcherPackages) launcherShownAt = SystemClock.uptimeMillis()
         if (pkg in ignoredPackages || pkg == foregroundPackage) return
         foregroundPackage = pkg
         session?.onForegroundChanged(pkg)
@@ -108,6 +119,7 @@ class AutoClickerService : AccessibilityService() {
     private fun shutdown() {
         session?.cancel()
         session = null
+        messages.remove()
         _status.value = Status.Idle
         if (_instance.value === this) _instance.value = null
     }
@@ -125,6 +137,31 @@ class AutoClickerService : AccessibilityService() {
     }
 
     internal fun isLauncher(pkg: String?): Boolean = pkg != null && pkg in launcherPackages
+
+    /**
+     * Presses Home and waits until the Home screen is really in front. A fixed wait was not
+     * enough on a slow or busy phone: the first tap could land on Auto Clicker's closing screen.
+     */
+    internal suspend fun goHome() {
+        val pressedAt = SystemClock.uptimeMillis()
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        delay(HOME_MIN_WAIT_MS)
+        withTimeoutOrNull(HOME_MAX_WAIT_MS) {
+            while (App.visibleScreens > 0 || (launcherShownAt < pressedAt && !isLauncher(foregroundPackage))) {
+                delay(POLL_MS)
+            }
+        }
+        delay(HOME_SETTLE_MS) // let the Home screen finish its opening animation
+    }
+
+    /** Waits until no Auto Clicker screen is showing, so the first step reaches the app behind it. */
+    internal suspend fun awaitOwnScreensGone() {
+        delay(HOME_MIN_WAIT_MS)
+        withTimeoutOrNull(HOME_MAX_WAIT_MS) {
+            while (App.visibleScreens > 0) delay(POLL_MS)
+        }
+        delay(HOME_SETTLE_MS)
+    }
 
     // ---- Sessions -------------------------------------------------------------------
 
@@ -329,7 +366,14 @@ class AutoClickerService : AccessibilityService() {
         }
     }
 
+    private val messages = OverlayMessage(this)
+
+    /**
+     * Shows a short message like a toast. Android 13 and later hide real toasts from an app in
+     * the background unless it may post notifications, and this service always is in the
+     * background, so the message is drawn in an accessibility overlay instead.
+     */
     internal fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        if (Looper.myLooper() == Looper.getMainLooper()) messages.show(message) else mainHandler.post { messages.show(message) }
     }
 }

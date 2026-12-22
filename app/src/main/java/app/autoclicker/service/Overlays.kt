@@ -1,11 +1,17 @@
 package app.autoclicker.service
 
+import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -74,6 +80,82 @@ internal object Overlays {
     }
 }
 
+/**
+ * A short message that looks like a toast but is drawn as an accessibility overlay, so Android
+ * shows it even while Auto Clicker is in the background. Touches pass straight through it.
+ */
+internal class OverlayMessage(private val service: AutoClickerService) {
+    private var view: TextView? = null
+    private val hide = Runnable { remove() }
+
+    /** Call on the main thread. */
+    fun show(message: String) {
+        service.mainHandler.removeCallbacks(hide)
+        remove()
+        val density = service.resources.displayMetrics.density
+        val screen = service.screenSize()
+        val text = TextView(service).apply {
+            this.text = message
+            textSize = 14f
+            setTextColor(0xFFF4EFF4.toInt())
+            gravity = Gravity.CENTER
+            maxWidth = (screen.x - 64 * density).roundToInt()
+            val padH = (20 * density).roundToInt()
+            val padV = (12 * density).roundToInt()
+            setPadding(padH, padV, padH, padV)
+            background = GradientDrawable().apply {
+                cornerRadius = 24 * density
+                setColor(0xF2313033.toInt())
+            }
+            elevation = 6 * density
+        }
+        val params = Overlays.params(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            touchable = false,
+            fullScreen = false,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (96 * density).roundToInt()
+            windowAnimations = android.R.style.Animation_Toast
+        }
+        try {
+            service.windowManager.addView(text, params)
+            view = text
+        } catch (e: Exception) {
+            runCatching { Toast.makeText(service, message, Toast.LENGTH_SHORT).show() }
+            return
+        }
+        service.mainHandler.postDelayed(hide, if (message.length > 32) LONG_MS else SHORT_MS)
+    }
+
+    fun remove() {
+        service.mainHandler.removeCallbacks(hide)
+        val v = view ?: return
+        view = null
+        Overlays.remove(service.windowManager, v)
+    }
+
+    private companion object {
+        const val SHORT_MS = 2_500L
+        const val LONG_MS = 3_500L
+    }
+}
+
+/** Remembers whether a finger is on it right now. */
+private class TouchWatchingFrame(context: Context) : FrameLayout(context) {
+    var touched = false
+        private set
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touched = true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched = false
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+}
+
 /** Gives a ComposeView outside an activity the lifecycle it needs. */
 internal class OverlayLifecycleOwner : SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
@@ -116,12 +198,20 @@ internal class OverlayPanel(
         y = initialY
     }
 
-    private val view = ComposeView(service).apply {
+    private val view = TouchWatchingFrame(service).apply {
+        // Compose looks for these on the window's root view, which is this frame.
         setViewTreeLifecycleOwner(owner)
         setViewTreeSavedStateRegistryOwner(owner)
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(owner))
-        setContent { AutoClickerTheme { content(this@OverlayPanel) } }
+        addView(
+            ComposeView(service).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(owner))
+                setContent { AutoClickerTheme { content(this@OverlayPanel) } }
+            }
+        )
     }
+
+    /** True while a finger is on the panel. */
+    val isTouched: Boolean get() = shown && view.touched
 
     private var shown = false
     private var dragStartRawX = 0f
