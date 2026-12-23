@@ -13,6 +13,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
@@ -27,6 +29,9 @@ import app.autoclicker.model.Gestures
 import app.autoclicker.ui.theme.AutoClickerTheme
 import app.autoclicker.util.screenSize
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /** Window settings for overlays. Accessibility overlays need no "draw over apps" permission. */
 internal object Overlays {
@@ -198,12 +203,20 @@ internal class OverlayPanel(
         y = initialY
     }
 
+    // The panel's own recomposer. Compose's default one belongs to the window and stops for good
+    // when the window is removed, so after bringToFront re-added the panel it stopped updating.
+    private val uiContext = AndroidUiDispatcher.Main
+    private val recomposer = Recomposer(uiContext)
+    private val recomposeScope = CoroutineScope(uiContext)
+    private var recomposing = false
+
     private val view = TouchWatchingFrame(service).apply {
         // Compose looks for these on the window's root view, which is this frame.
         setViewTreeLifecycleOwner(owner)
         setViewTreeSavedStateRegistryOwner(owner)
         addView(
             ComposeView(service).apply {
+                setParentCompositionContext(recomposer)
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(owner))
                 setContent { AutoClickerTheme { content(this@OverlayPanel) } }
             }
@@ -222,6 +235,10 @@ internal class OverlayPanel(
     fun show() {
         if (shown) return
         owner.start()
+        if (!recomposing) {
+            recomposing = true
+            recomposeScope.launch { recomposer.runRecomposeAndApplyChanges() }
+        }
         wm.addView(view, params)
         shown = true
     }
@@ -238,6 +255,8 @@ internal class OverlayPanel(
         shown = false
         Overlays.remove(wm, view)
         owner.destroy()
+        recomposer.cancel()
+        recomposeScope.cancel()
     }
 
     fun setTouchable(touchable: Boolean) {

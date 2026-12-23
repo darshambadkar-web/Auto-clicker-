@@ -1,6 +1,7 @@
 package app.autoclicker.service
 
 import android.accessibilityservice.AccessibilityService
+import android.os.SystemClock
 import androidx.compose.ui.Modifier
 import app.autoclicker.model.Macro
 import app.autoclicker.model.Step
@@ -71,8 +72,12 @@ internal class Player(
                 publish()
                 waitWhileBarTouched()
                 if (paused.value) paused.first { !it }
+                val began = SystemClock.uptimeMillis()
                 execute(step)
-                delay(step.delayAfterMs.coerceAtLeast(MIN_GAP_MS))
+                // Opening an app waits until the app is in front. That time counts toward the
+                // step's delay, so a recorded macro keeps its timing when the app opens quickly.
+                val spent = if (step.type == StepType.OPEN_APP) SystemClock.uptimeMillis() - began else 0L
+                delay((step.delayAfterMs - spent).coerceAtLeast(MIN_GAP_MS))
             }
         }
     }
@@ -96,7 +101,7 @@ internal class Player(
             }
             StepType.OPEN_APP -> {
                 val pkg = step.packageName
-                if (pkg == null || !svc.launchApp(pkg, step.freshStart)) {
+                if (pkg == null || !svc.openApp(pkg, step.freshStart)) {
                     svc.toast("Couldn't open ${step.appLabel ?: pkg ?: "the app"}")
                 }
             }

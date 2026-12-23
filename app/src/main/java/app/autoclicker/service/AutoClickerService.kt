@@ -62,6 +62,8 @@ class AutoClickerService : AccessibilityService() {
         private const val HOME_MAX_WAIT_MS = 6_000L
         private const val HOME_SETTLE_MS = 450L
         private const val POLL_MS = 50L
+        private const val APP_MAX_WAIT_MS = 10_000L
+        private const val APP_SETTLE_MS = 300L
         private val _instance = MutableStateFlow<AutoClickerService?>(null)
 
         /** The running service, or null while it is turned off in Accessibility settings. */
@@ -83,6 +85,9 @@ class AutoClickerService : AccessibilityService() {
     /** When a Home screen app last came to the front, in [SystemClock.uptimeMillis]. */
     private var launcherShownAt = 0L
 
+    /** When each app last showed a new window, in [SystemClock.uptimeMillis]. */
+    private val shownAt = HashMap<String, Long>()
+
     private var launcherPackages: Set<String> = emptySet()
     private var ignoredPackages: Set<String> = emptySet()
     private var session: Session? = null
@@ -97,7 +102,9 @@ class AutoClickerService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg in launcherPackages) launcherShownAt = SystemClock.uptimeMillis()
+        val now = SystemClock.uptimeMillis()
+        shownAt[pkg] = now
+        if (pkg in launcherPackages) launcherShownAt = now
         if (pkg in ignoredPackages || pkg == foregroundPackage) return
         foregroundPackage = pkg
         session?.onForegroundChanged(pkg)
@@ -338,6 +345,24 @@ class AutoClickerService : AccessibilityService() {
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't build gesture", e)
         null
+    }
+
+    /**
+     * Opens an app and waits until its window is really in front (at most [APP_MAX_WAIT_MS]).
+     * A fixed delay was not enough when an app was slow to start: the next tap landed on the
+     * Home screen. Returns false if the app could not be opened.
+     */
+    internal suspend fun openApp(pkg: String, freshStart: Boolean): Boolean {
+        // Already in front and kept as it is: Android shows no new window, so don't wait for one.
+        val nothingToWaitFor = !freshStart && foregroundPackage == pkg
+        val startedAt = SystemClock.uptimeMillis()
+        if (!launchApp(pkg, freshStart)) return false
+        if (nothingToWaitFor) return true
+        val shown = withTimeoutOrNull(APP_MAX_WAIT_MS) {
+            while ((shownAt[pkg] ?: 0L) < startedAt) delay(POLL_MS)
+        } != null
+        if (shown) delay(APP_SETTLE_MS) // let the app draw its first screen
+        return true
     }
 
     internal fun launchApp(pkg: String, freshStart: Boolean): Boolean {

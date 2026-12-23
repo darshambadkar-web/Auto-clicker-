@@ -27,11 +27,17 @@ data class Stroke(val points: List<TouchPoint>) {
 
     fun moved(slopPx: Float): Boolean = reach() > slopPx
 
-    /** How long the finger stayed where it landed before it started to move away. */
+    /**
+     * How long the finger stayed where it landed before it started to move away. Many
+     * touchscreens report nothing while a finger rests perfectly still, so a long gap before
+     * the first far point means the finger was resting until just before it.
+     */
     fun holdBeforeMoveMs(slopPx: Float): Long {
         val firstFar = points.indexOfFirst { dist(it, start) > slopPx }
         if (firstFar < 0) return durationMs
-        return points[(firstFar - 1).coerceAtLeast(0)].t - startMs
+        val lastNear = points[(firstFar - 1).coerceAtLeast(0)].t
+        val leftAt = maxOf(lastNear, points[firstFar].t - Gestures.MOVE_REPORT_GAP_MS)
+        return (leftAt - startMs).coerceAtLeast(0L)
     }
 
     /** Path length in pixels. */
@@ -62,6 +68,9 @@ object Gestures {
 
     /** Hold-then-move gestures (like dragging an icon) wait this long when made by hand. */
     const val DRAG_HOLD_MS = 600L
+
+    /** A moving finger is reported at least this often, so a longer silence means it rested. */
+    const val MOVE_REPORT_GAP_MS = 50L
 
     /**
      * Makes a step from what the fingers did. [strokes] can be in any order with any time base.
